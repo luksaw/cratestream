@@ -1,0 +1,45 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Record {
+  id          Int             @id @default(autoincrement())
+  discogsId   Int             @unique
+  artist      String
+  title       String
+  year        Int?
+  format      String?
+  coverImage  String?
+  genres      String?         // JSON array stored as string
+  styles      String?         // JSON array stored as string
+  labels      String?         // JSON array stored as string
+  tracklist   String?         // JSON array stored as string
+  dateAdded   DateTime?
+  rating      Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  streamingLinks StreamingLink[]
+}
+
+model StreamingLink {
+  id          Int      @id @default(autoincrement())
+  recordId    Int
+  service     String   // spotify, youtube, bandcamp
+  url         String
+  embedUrl    String?
+  matchScore  Float?
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  record      Record   @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@unique([recordId, service])
+}
