@@ -7,6 +7,8 @@ A vinyl record collection viewer and streaming aggregator. Import your Discogs c
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8)
 ![Prisma](https://img.shields.io/badge/Prisma-SQLite-2d3748)
 
+<img width="1044" height="893" alt="cratestream" src="https://github.com/user-attachments/assets/993610b0-673d-4f81-8072-53ed5abbcad8" />
+
 ## Features
 
 - **Discogs Import** — Sync your full vinyl collection with one click. Handles pagination and rate limits automatically.
