@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Record } from "@/types/record";
 import { RecordCard } from "./record-card";
@@ -8,6 +9,16 @@ import { RecordExpanded } from "./record-expanded";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Shuffle } from "lucide-react";
+
+const RandomOverlay = dynamic(
+  () => import("@/components/three/random-overlay").then((mod) => mod.RandomOverlay),
+  { ssr: false }
+);
+
+const RecordShelfLazy = dynamic(
+  () => import("@/components/three/record-shelf").then((mod) => mod.RecordShelf),
+  { ssr: false }
+);
 
 async function fetchCollection(): Promise<Record[]> {
   const response = await fetch("/api/collection");
@@ -37,6 +48,8 @@ function getColCount(): number {
 
 export function CollectionGrid() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [burstTrigger, setBurstTrigger] = useState(0);
+  const [viewMode, setViewMode] = useState<"grid" | "3d">("grid");
   const { data: records, isLoading, error } = useQuery({
     queryKey: ["collection"],
     queryFn: fetchCollection,
@@ -44,12 +57,22 @@ export function CollectionGrid() {
 
   const handleRandom = useCallback(() => {
     if (!records || records.length === 0) return;
+
+    // Trigger particle burst
+    setBurstTrigger((prev) => prev + 1);
+
     const randomRecord = records[Math.floor(Math.random() * records.length)];
+
+    if (viewMode === "3d") {
+      // In 3D mode: switch to grid view first so the expanded panel is visible
+      setViewMode("grid");
+    }
+
     setExpandedId(randomRecord.id);
     setTimeout(() => {
       document.querySelector(`[data-record-id="${randomRecord.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 50);
-  }, [records]);
+    }, 100);
+  }, [records, viewMode]);
 
   if (isLoading) {
     return (
@@ -122,15 +145,37 @@ export function CollectionGrid() {
 
   return (
     <div className="space-y-4">
+      <RandomOverlay trigger={burstTrigger} />
       <div className="sticky top-0 z-10 flex items-center gap-4 bg-background py-2">
         <Button variant="outline" size="sm" onClick={handleRandom}>
           <Shuffle className="h-4 w-4 mr-2" />
           Random
         </Button>
+        <Button
+          variant={viewMode === "3d" ? "default" : "outline"}
+          size="sm"
+          onClick={() => {
+            setViewMode(viewMode === "grid" ? "3d" : "grid");
+            setExpandedId(null);
+          }}
+        >
+          {viewMode === "grid" ? "3D View" : "Grid View"}
+        </Button>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-        {items}
-      </div>
+      {viewMode === "grid" ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {items}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="h-[600px] rounded-lg overflow-hidden border bg-black/5 record-shelf-canvas">
+            <RecordShelfLazy records={records} onSelectRecord={(id) => setExpandedId(id)} />
+          </div>
+          {expandedRecord && (
+            <RecordExpanded record={expandedRecord} onClose={() => setExpandedId(null)} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
