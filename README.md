@@ -1,28 +1,33 @@
 # CrateStream
 
-A vinyl record collection viewer and streaming aggregator. Import your Discogs collection, browse your records, and instantly stream them on Spotify, YouTube, or Bandcamp — all from one place.
+A vinyl record collection browser with Discogs sync, multi-platform streaming, and interactive 3D visualization. Import your Discogs collection, dig through virtual crates in 3D, and stream albums on Spotify, YouTube, or Bandcamp — all from one place.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8)
 ![Prisma](https://img.shields.io/badge/Prisma-SQLite-2d3748)
+![Three.js](https://img.shields.io/badge/Three.js-R3F-049ef4)
 
 ## Features
 
 - **Discogs Import** — Sync your full vinyl collection with one click. Handles pagination and rate limits automatically.
 - **Responsive Grid** — Browse records in a 2–6 column adaptive grid with album artwork, genres, and year badges.
+- **3D Crate Browser** — Switch to a Three.js-powered 3D view where records are grouped by genre into wooden crates. Click a spine to lift a record and reveal its cover art.
+- **Spinning Vinyl Viewer** — Expand any record to see a physically-modeled vinyl disc spinning with procedural grooves and center label art.
+- **3D Hero Section** — Animated landing with floating album covers, ambient particles, and bloom/vignette post-processing.
 - **Expandable Detail View** — Click any record to see artist, title, year, format, rating, genres, styles, labels, and tracklist.
-- **Multi-Platform Streaming** — Search and play albums directly via embedded Spotify, YouTube, and Bandcamp players.
-- **Random Pick** — Can't decide what to listen to? Hit the dice button.
+- **Multi-Platform Streaming** — Search and play albums or individual tracks via embedded Spotify, YouTube, and Bandcamp players.
+- **Random Pick** — Can't decide what to listen to? Hit the dice button for a full-screen particle burst and a random selection.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Framework | Next.js 16 (App Router) |
-| Language | TypeScript 5 |
+| Language | TypeScript 5 (strict) |
 | Styling | Tailwind CSS 4 + shadcn/ui |
-| Data Fetching | TanStack Query |
+| 3D | Three.js via React Three Fiber + Drei + Postprocessing |
+| Data Fetching | TanStack React Query |
 | Database | SQLite via Prisma |
 | APIs | Discogs, Spotify, YouTube Data API, Bandcamp (scraping) |
 
@@ -81,26 +86,62 @@ A vinyl record collection viewer and streaming aggregator. Import your Discogs c
 src/
 ├── app/
 │   ├── api/
-│   │   ├── collection/     # GET collection
-│   │   ├── sync/           # POST/GET sync status
-│   │   └── search/         # Spotify, YouTube, Bandcamp search
-│   ├── layout.tsx
-│   └── page.tsx
+│   │   ├── collection/          # GET full record collection
+│   │   ├── sync/                # POST trigger / GET poll sync status
+│   │   ├── records/[id]/tracklist/ # GET tracklist (lazy-cached from Discogs)
+│   │   ├── image-proxy/         # CORS proxy for Discogs CDN images (WebGL)
+│   │   └── search/
+│   │       ├── spotify/         # Album + track search (OAuth)
+│   │       ├── youtube/         # Album + track search (Data API)
+│   │       └── bandcamp/        # Album + track search (HTML scraping)
+│   ├── layout.tsx               # Root layout with providers
+│   └── page.tsx                 # Home page (server component)
 ├── components/
-│   ├── collection-grid.tsx # Main grid with expand/collapse
-│   ├── record-card.tsx     # Grid item (artwork, artist, title)
-│   ├── record-expanded.tsx # Detail view with tracklist & streaming
-│   ├── streaming-buttons.tsx # Embedded players per service
-│   └── sync-button.tsx     # Sync trigger with progress
+│   ├── hero-section.tsx         # 3D animated hero with floating covers
+│   ├── collection-grid.tsx      # Grid + 3D view toggle, random pick
+│   ├── record-card.tsx          # Grid item (artwork, artist, title)
+│   ├── record-expanded.tsx      # Detail view with vinyl scene & streaming
+│   ├── tracklist.tsx            # Per-track list with inline playback
+│   ├── streaming-buttons.tsx    # Embedded players per service
+│   ├── sync-button.tsx          # Sync trigger with progress polling
+│   ├── providers.tsx            # TanStack Query provider
+│   ├── ui/                      # shadcn/ui primitives
+│   └── three/                   # All Three.js components (SSR disabled)
+│       ├── record-shelf.tsx     # 3D crate browser (genre crates + record spines)
+│       ├── vinyl-scene.tsx      # Spinning vinyl viewer wrapper
+│       ├── vinyl-record.tsx     # Procedural vinyl disc with grooves
+│       ├── background-scene.tsx # Hero 3D background canvas
+│       ├── floating-particles.tsx # GLSL ambient particle system
+│       ├── particle-burst.tsx   # GLSL explosion effect (random pick)
+│       ├── random-overlay.tsx   # Full-screen particle burst overlay
+│       ├── scene-effects.tsx    # Bloom + vignette post-processing
+│       └── texture-utils.ts    # Image proxy URL helper
 ├── services/
-│   └── discogs.ts          # Discogs API client
+│   └── discogs.ts               # Discogs API client (collection + tracklist)
 ├── lib/
-│   └── db.ts               # Prisma singleton
+│   ├── db.ts                    # Prisma singleton
+│   └── utils.ts                 # cn() class merge utility
 └── types/
-    └── record.ts           # TypeScript interfaces
+    └── record.ts                # TypeScript interfaces
 prisma/
-└── schema.prisma           # Record + StreamingLink models
+└── schema.prisma                # Record + StreamingLink models
 ```
+
+## API Routes
+
+| Route | Method | Description |
+|---|---|---|
+| `/api/sync` | POST | Trigger Discogs collection sync |
+| `/api/sync` | GET | Poll sync progress |
+| `/api/collection` | GET | All records with streaming links |
+| `/api/records/[id]/tracklist` | GET | Tracklist (lazy-cached from Discogs) |
+| `/api/search/spotify` | GET | Spotify album search |
+| `/api/search/spotify/track` | GET | Spotify track search |
+| `/api/search/youtube` | GET | YouTube album search |
+| `/api/search/youtube/track` | GET | YouTube track search |
+| `/api/search/bandcamp` | GET | Bandcamp album search (scraping) |
+| `/api/search/bandcamp/track` | GET | Bandcamp track search (scraping) |
+| `/api/image-proxy` | GET | CORS proxy for Discogs images |
 
 ## License
 
